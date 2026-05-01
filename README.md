@@ -15,11 +15,11 @@ This repository is the **official companion** to the paper: it implements the **
 | **Data splits** | Document JSON, citation-candidate JSON, assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
 | **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
 
-**Reproducibility:** install dependencies, run the pipelines in [Quick start](#quick-start). **JSON field / variable definitions** for the three splits are in the **paper** ([Output JSON](#output-json-field-definitions)). Implementation notes and the LLM prompt appear in [Appendix A](#appendix-a-llm-input-generator-technical-reference) and [Appendix B](#appendix-b-llm-article-assignment-prompt).
+**Reproducibility:** install dependencies, run the pipelines in [Quick start](#quick-start). **JSON field / variable definitions** for the three splits are in the **paper** ([Output JSON](#output-json-field-definitions)). Generator implementation: [Appendix A](#appendix-a-llm-input-generator-technical-reference). The OpenAI client uses **`parser_prompt.txt`** as the task spec for split (iii).
 
-**How this README is organized:** **Paper front matter** ([Abstract](#abstract), [Contributions](#contributions), [Citation](#citation)) → **context** ([Motivation, domain, and context](#motivation-domain-and-context)) → **hands-on** ([Quick start](#quick-start), [Repository layout](#repository-layout), [Three data splits](#three-data-splits-paper-aligned), [Output JSON](#output-json-field-definitions), [Features](#features-overview), [Usage](#usage-examples)) → **evaluation & ops** ([Evaluation summary](#evaluation-summary), [Implementation status](#implementation-status-this-repo), [Future extensions](#future-extensions), [License](#license)) → **technical appendices** ([Appendix A](#appendix-a-llm-input-generator-technical-reference), [Appendix B](#appendix-b-llm-article-assignment-prompt)).
+**How this README is organized:** **Paper front matter** ([Abstract](#abstract), [Contributions](#contributions), [Citation](#citation), [Acknowledgments](#acknowledgments)) → **context** ([Motivation, domain, and context](#motivation-domain-and-context)) → **hands-on** ([Quick start](#quick-start), [Repository layout](#repository-layout), [Three data splits](#three-data-splits-paper-aligned), [Output JSON](#output-json-field-definitions), [Features](#features-overview), [Usage](#usage-examples)) → **evaluation & ops** ([Evaluation summary](#evaluation-summary), [Implementation status](#implementation-status-this-repo), [Future extensions](#future-extensions), [License](#license)) → **technical appendix** ([Appendix A](#appendix-a-llm-input-generator-technical-reference)).
 
-**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → appendices for implementation detail.
+**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference) for generator detail.
 
 ---
 
@@ -39,19 +39,24 @@ Understanding dependencies between legal provisions is essential for analyzing s
 
 ## Citation
 
-If you use this code or build on our method, please cite the SwissText 2026 paper (update `author` from your camera-ready PDF when available):
+If you use this code or build on our method, please cite the SwissText 2026 paper:
 
 ```bibtex
 @inproceedings{swisstext2026-swiss-legal-article-deps,
   title     = {Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs},
-  author    = {Author, A. and Author, B.},
+  author    = {Cho, Steven and Kiepura, Anna},
   booktitle = {Proceedings of the 11th Swiss Text Analytics Conference (SwissText 2026)},
   year      = {2026},
   address   = {Zurich, Switzerland},
-  publisher = {Association for Computational Linguistics},
-  note      = {Replace author field with official camera-ready list; proceedings to appear in ACL Anthology.}
+  publisher = {Association for Computational Linguistics}
 }
 ```
+
+---
+
+## Acknowledgments
+
+This thesis work was carried out in collaboration with the **Institute of Neural Informatics (INI)** at the **University of Zurich (UZH)** and the **Department of Information Technology and Electrical Engineering (ITET)** at **ETH Zurich**.
 
 ---
 
@@ -130,7 +135,7 @@ End-to-end relationships (inputs → script → output location):
 3. **`XML_SR_Extractedfeatures_for_LLMinput/*.json`** → **`query_gpt_api_parseFINAL.py`** → **`output_artikel_assignments/large_LLM_artikel_output_*.json`** — **split (iii)** (requires `OPENAI_API_KEY`; see script constants).
 4. **`compute_article_citation_stats.py`** — aggregates stats over **`fedlex_scraped_SR_XMLfiles/`** and matching **`output_artikel_assignments/`** files.
 
-**Split (i)** (article-level document JSON from the paper) is **not** produced by a script in this repository snapshot; build it from the same SR XML with your own AkomaNtoso tooling if needed.
+**Split (i)** (article-level *document JSON* from the paper) is **derived from the SR AkomaNtoso XML** (downloaded by `scrape_fedlex_xml.py` into `fedlex_scraped_SR_XMLfiles/`). This repository snapshot does **not** include the script that materializes split (i) JSON, but the raw XML inputs needed to produce it are present.
 
 ---
 
@@ -140,7 +145,7 @@ The paper releases **three complementary JSON views** of the same underlying leg
 
 | Split | Content | Typical artifacts in this repo |
 |-------|---------|--------------------------------|
-| **(i) Document-level JSON** | Article-granular text and metadata (titles, hierarchy, hyperlinks, `ref_articles` where extracted) | Released with the paper / derived externally from SR XML (**no generator script in this repo**) |
+| **(i) Document-level JSON** | Article-granular text and metadata (titles, hierarchy, hyperlinks, `ref_articles` where extracted) | **Input XML available here:** `fedlex_scraped_SR_XMLfiles/` (from `scrape_fedlex_xml.py`). Split (i) JSON is generated from that XML (paper release / external generator; **not** included in this snapshot). |
 | **(ii) Structured citation candidates** | Normalized items (SR links, preamble/local acronyms, `Art. …` refs) with paragraph context for LLM input | `GPT_LLM_input_generator.py` → `XML_SR_Extractedfeatures_for_LLMinput/GPT_Large_LLM_input_*.json` |
 | **(iii) LLM-based article assignments** | Predicted links from **citing** article (or preamble) to **target** SR **articles**, with confidence / reasoning | `query_gpt_api_parseFINAL.py` → `output_artikel_assignments/large_LLM_artikel_output_*.json` |
 
@@ -152,7 +157,7 @@ Together they support **legal knowledge graph** edges, **citation** studies, and
 
 ### XML_SR_Extractedfeatures_for_LLMinput (split ii)
 
-This directory stores **structured citation candidates** produced **deterministically** from each SR **AkomaNtoso** XML file. It is **not** raw model output: `GPT_LLM_input_generator.py` walks the XML, detects SR links (including `href` / `fedlex:rs-uri`), preamble and in-text acronyms, and internal “Art. …” references, and emits one JSON file per instrument (`GPT_Large_LLM_input_<SR-stem>.json`). Each file is a list of typed items (`item_type`, `SNIPPET`, `ARTICLE_EID`, etc.) intended as **compact, model-ready input** for an LLM or API (e.g. `query_gpt_api_parseFINAL.py`) to resolve **which target articles** are implied when the source text cites another SR only at instrument level. Field definitions: **paper** ([above](#output-json-field-definitions)). Extraction logic: [Appendix A](#appendix-a-llm-input-generator-technical-reference). LLM output contract: [Appendix B](#appendix-b-llm-article-assignment-prompt).
+This directory stores **structured citation candidates** produced **deterministically** from each SR **AkomaNtoso** XML file. It is **not** raw model output: `GPT_LLM_input_generator.py` walks the XML, detects SR links (including `href` / `fedlex:rs-uri`), preamble and in-text acronyms, and internal “Art. …” references, and emits one JSON file per instrument (`GPT_Large_LLM_input_<SR-stem>.json`). Each file is a list of typed items (`item_type`, `SNIPPET`, `ARTICLE_EID`, etc.) intended as **compact, model-ready input** for an LLM or API (e.g. `query_gpt_api_parseFINAL.py`) to resolve **which target articles** are implied when the source text cites another SR only at instrument level. Field definitions: **paper** ([above](#output-json-field-definitions)). Extraction logic: [Appendix A](#appendix-a-llm-input-generator-technical-reference). Split (iii) prompting: **`parser_prompt.txt`** (loaded by `query_gpt_api_parseFINAL.py`) and the **paper**.
 
 ---
 
@@ -217,7 +222,7 @@ python3 GPT_LLM_input_generator.py fedlex_scraped_SR_XMLfiles/SR-611.01-01012026
 # → XML_SR_Extractedfeatures_for_LLMinput/GPT_Large_LLM_input_SR-611.01-01012026-DE.json
 ```
 
-For manual LLM runs (without the API script), pair that JSON with [Appendix B](#appendix-b-llm-article-assignment-prompt).
+For manual LLM runs (without the API script), use **`parser_prompt.txt`** together with the **paper**’s field definitions for split (iii).
 
 ### Split (iii): OpenAI batch client
 
@@ -378,13 +383,3 @@ So a phrase nested as `content > item > p` is taken once from `<p>`.
 ### JSON keys (split ii)
 
 **Normative definitions** of each key and `item_type` variant appear in the **paper**. The generator follows the detection rules above; inspect emitted files under `XML_SR_Extractedfeatures_for_LLMinput/` for concrete instances.
-
----
-
-## Appendix B: LLM article assignment prompt
-
-### Purpose
-
-Files under `XML_SR_Extractedfeatures_for_LLMinput/` (`GPT_Large_LLM_input_*.json`) bundle cross-reference context. Many cites name only **SR x.x** (whole law). The LLM must return **which articles** apply (or a controlled “whole document” label) in a **fixed JSON shape** per item. **Semantics of output fields** for split (iii) are specified in the **paper** and in the template below.
-
-**Paper finding:** in large-scale runs, a substantial fraction of raw LLM outputs **did not conform** to this schema (~**21%**); most errors could **not** be recovered automatically. When reproducing or extending this work, use **validation**, **repair heuristics**, or **constrained generation** where possible.
