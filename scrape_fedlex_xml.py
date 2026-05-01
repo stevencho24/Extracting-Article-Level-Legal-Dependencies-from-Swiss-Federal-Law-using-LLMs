@@ -1,10 +1,11 @@
+# scrape_fedlex_xml.py — bulk SR AkomaNtoso XML via Fedlex SPARQL → fedlex_scraped_SR_XMLfiles/
 # pip install aiohttp tqdm
 import asyncio, aiohttp, async_timeout, os, sys
 from urllib.parse import urlsplit
 import json
  
 ENDPOINT = "https://fedlex.data.admin.ch/sparqlendpoint"  # <- verify the endpoint
-OUTPUT_DIR = "grabbed_fedlex_xml_landesrecht"
+OUTPUT_DIR = "fedlex_scraped_SR_XMLfiles"
 QUERY = r"""
 PREFIX jolux: <http://data.legilux.public.lu/resource/ontology/jolux#>
 PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
@@ -36,7 +37,7 @@ SELECT DISTINCT (STR(?srNotation) AS ?rsNr) (STR(?dateApplicabilityNode) AS ?dat
   }
 }
 ORDER BY ?srNotation
-LIMIT 20
+
 """
  
 async def fetch_urls():

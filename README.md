@@ -1,181 +1,313 @@
-# Swiss Law XML Parsing Project
+# Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs
 
-This project aims to scrape and parse Swiss federal law documents from the official [fedlex.admin.ch](https://www.fedlex.admin.ch/de/home?news_period=last_day&news_pageNb=1&news_order=desc&news_itemsPerPage=10) website, specifically focusing on the Landesrecht (National Law) sections.
+**Accepted at [SwissText 2026](https://www.swisstext.org/current/)** — the 11th Swiss Text Analytics Conference (University of Zurich, 10 June 2026).
 
-## Project Context and Motivation
+## Overview
 
-### Swiss Legal System Digital Infrastructure
-Swiss laws are stored digitally on the official federal law website at [fedlex.admin.ch](https://www.fedlex.admin.ch/de/home?news_period=last_day&news_pageNb=1&news_order=desc&news_itemsPerPage=10). This digital repository serves as the central hub for accessing all federal legal documents in Switzerland.
+This repository is the **official companion** to the paper: it implements the **deterministic citation-feature extraction** and **LLM-based assignment** stages of our **hybrid pipeline** for Swiss **SR** law on [Fedlex](https://www.fedlex.admin.ch/). The paper’s **three JSON splits** are described below; **this codebase** ships scripts for **bulk SR XML download**, **split (ii)** (`GPT_LLM_input_generator.py`), and **split (iii)** via **`query_gpt_api_parseFINAL.py`** (OpenAI API). See [Evaluation summary](#evaluation-summary) for scale and main empirical findings.
 
-### Organizational Structure
-The legal documents are organized in a hierarchical structure with multiple levels:
+| | |
+|--|--|
+| **Paper** | *Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs* |
+| **Code** | [github.com/stevencho24/Extracting-Article-Level-Legal-Dependencies-from-Swiss-Federal-Law-using-LLMs](https://github.com/stevencho24/Extracting-Article-Level-Legal-Dependencies-from-Swiss-Federal-Law-using-LLMs) |
+| **Venue** | SwissText 2026 ([conference site](https://www.swisstext.org/current/)) |
+| **Pipeline (this repo)** | Fedlex SR XML → **split (ii)** citation JSON → **split (iii)** LLM article assignments (`query_gpt_api_parseFINAL.py`) |
+| **Data splits** | Document JSON, citation-candidate JSON, assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
+| **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
 
-1. **Main Sections**: The website contains various broad categories of legal content
-2. **Systematic Collection of Laws**: Within the main sections, there is a specific "systematic collection of laws" section that serves as our primary focus
-3. **Landesrecht (National Law)**: Within the systematic collection, we focus specifically on the "Landesrecht" section, accessible at [fedlex.admin.ch/de/cc/internal-law/1](https://www.fedlex.admin.ch/de/cc/internal-law/1)
+**Reproducibility:** install dependencies, run the pipelines in [Quick start](#quick-start). **JSON field / variable definitions** for the three splits are in the **paper** ([Output JSON](#output-json-field-definitions)). Implementation notes and the LLM prompt appear in [Appendix A](#appendix-a-llm-input-generator-technical-reference) and [Appendix B](#appendix-b-llm-article-assignment-prompt).
 
-### Landesrecht Structure
-The Landesrecht page displays a clear hierarchical organization:
+**How this README is organized:** **Paper front matter** ([Abstract](#abstract), [Contributions](#contributions), [Citation](#citation)) → **context** ([Motivation, domain, and context](#motivation-domain-and-context)) → **hands-on** ([Quick start](#quick-start), [Repository layout](#repository-layout), [Three data splits](#three-data-splits-paper-aligned), [Output JSON](#output-json-field-definitions), [Features](#features-overview), [Usage](#usage-examples)) → **evaluation & ops** ([Evaluation summary](#evaluation-summary), [Implementation status](#implementation-status-this-repo), [Future extensions](#future-extensions), [License](#license)) → **technical appendices** ([Appendix A](#appendix-a-llm-input-generator-technical-reference), [Appendix B](#appendix-b-llm-article-assignment-prompt)).
 
-- **Left Panel**: Navigation menu showing main sections (e.g., "1 Staat - Volk - Behörden", "2 Privatrecht - Zivilrechtspflege - Vollstreckung", etc.)
-- **Right Panel**: Detailed content area showing subsections and sub-subsections within the selected main section
-- **Interactive Elements**: Each subsection and sub-subsection is clickable, leading to XML files containing the complete legal text
+**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → appendices for implementation detail.
 
-### Legal Document Hierarchy
-Swiss legal documents follow a specific hierarchical structure for organization:
+---
 
-1. **Titel** (Title) - Top-level organizational unit
-2. **Kapitel** (Chapter) - Subdivision within a Titel
-3. **Article** - Specific legal provisions within a Kapitel
-4. **Paragraph** - Numbered subsections within an Article
-5. **Letters** - Further subdivisions within paragraphs
+## Abstract
 
-This structure ensures consistent organization across all Swiss legal documents, making them systematically navigable and referenceable.
+Understanding dependencies between legal provisions is essential for analyzing statutory corpora; yet, such relationships are rarely available in machine-readable form. We present a hybrid pipeline for extracting article-level dependencies from Swiss federal legislation on Fedlex, combining deterministic XML preprocessing with large language model (LLM)–based semantic resolution. Additionally, we release three complementary data splits—document-level JSON, structured citation candidates, and LLM-based article assignments—to support downstream legal NLP research. We evaluate our approach on 2,103 SR documents, yielding over 63,000 citation instances. While LLMs are effective at resolving semantically complex references, we observe substantial limitations in structured output reliability: approximately 21% of generated items violate the expected schema, with most errors being unrecoverable. Our findings highlight a key challenge in applying LLMs to structured legal information extraction and provide a new resource for tasks such as legal knowledge graph construction, citation analysis, and benchmarking structured prediction in the legal domain.
 
-### Project Motivation
+---
 
-#### Uncharted Territory in Legal Tech
-Swiss law XML documents have not been systematically parsed for machine processing before. This represents a significant opportunity to pioneer automated legal document analysis in the Swiss legal system.
+## Contributions
 
-#### Comprehensive Data Extraction Goals
-The project aims to accurately parse Swiss legal documents by extracting:
+- **Three JSON data splits** for Swiss federal legislation: (1) **article-level document content**, (2) **LLM-ready structured citation candidates**, and (3) **LLM-based article assignments** linking citing and cited provisions.  
+- A **hybrid deterministic–LLM pipeline** for extracting **article-level legal dependencies** from Fedlex XML.  
+- A **large-scale empirical analysis** on **2,103 SR documents** and **63,000+ citation instances**: LLMs help on semantically ambiguous references, but **structured output** remains a bottleneck (**~21%** of generated items **violate the target schema**, often **unrecoverably**).
 
-- **Location Metadata**: Precise storage location including:
-  - Landesrecht section classification
-  - Subsection identification
-  - Sub-subsection categorization
-  - Complete hierarchical path through the legal system
+---
 
-- **Content Structure**: Detailed parsing of legal content including:
-  - **Titel** information and context
-  - **Kapitel** organization and scope
-  - **Article numbers** and their legal significance
-  - **Text content** within each section
-  - **Hyperlinks** connecting to other articles of law
+## Citation
 
-#### LLM Training and Legal Change Detection
-The ultimate goal is to leverage this parsed legal data to:
+If you use this code or build on our method, please cite the SwissText 2026 paper (update `author` from your camera-ready PDF when available):
 
-1. **Train Large Language Models (LLMs)**: Feed the structured legal data into machine learning models to understand Swiss legal language, structure, and relationships
-2. **Automated Legal Change Detection**: Enable LLMs to automatically identify affected laws when changes occur, providing:
-   - Real-time impact assessment
-   - Cross-reference analysis
-   - Legal compliance monitoring
-   - Automated legal research assistance
+```bibtex
+@inproceedings{swisstext2026-swiss-legal-article-deps,
+  title     = {Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs},
+  author    = {Author, A. and Author, B.},
+  booktitle = {Proceedings of the 11th Swiss Text Analytics Conference (SwissText 2026)},
+  year      = {2026},
+  address   = {Zurich, Switzerland},
+  publisher = {Association for Computational Linguistics},
+  note      = {Replace author field with official camera-ready list; proceedings to appear in ACL Anthology.}
+}
+```
 
-#### Potential Impact
-This project could revolutionize how legal professionals, researchers, and citizens interact with Swiss law by:
-- Enabling sophisticated legal search and analysis
-- Automating the identification of legal implications when laws change
-- Creating a foundation for AI-powered legal assistance tools
-- Improving access to legal information through better search and discovery mechanisms
+---
 
-## Project Structure
+## Motivation, domain, and context
 
-- `XML_scraper.py` - Advanced XML parser for Swiss law documents in AkomaNtoso format
-- `GPT_LLM_input_generator.py` - Context extraction for LLM-based article assignment
-- `simple_scraper.py` - Basic scraper using requests + BeautifulSoup
-- `requirements.txt` - Python dependencies
-- `landesrecht_sections.json` - Landesrecht section mappings
-- `main_section.json` - Main section mappings
-- `swiss_law_articles.json` - Parsed articles output
-- `swiss_law_articles.html` - HTML output for articles
-- `GPT_Large_LLM_input_725-11.json` - Generated LLM input with contextual article references
-- `SR-*.xml` - Sample Swiss law XML documents
+### Why provision-level dependencies matter
 
-## Quick Start
+Understanding **relationships between legal provisions** is central to a coherent view of statute law. Legal texts **cite other statutes and articles**, forming a dense **dependency network** across the corpus. Recovering these links supports **legal retrieval**, **impact analysis** when norms change, and **legal knowledge graph** construction. The difficulty is that citations appear in **many linguistic forms** and are **not given as a machine-readable graph** in the source publications.
+
+### Fedlex, SR, and the machine-readability gap
+
+In Switzerland, federal legislation is published on **[Fedlex](https://www.fedlex.admin.ch/)**, including the **Systematische Rechtssammlung (SR)**. Texts are available as **AkomaNtoso XML**, but **article-level cross-references are not explicitly encoded** as structured edges: they must be **reconstructed** from **running text**, **footnotes** (`authorialNote`), and **hyperlinks**. This repository targets that gap with a **hybrid** approach: **deterministic** parsing and candidate extraction, then **LLM-mediated** resolution to **article-level** targets.
+
+### Landesrecht and browsing structure
+
+For navigation context, Swiss federal material on Fedlex is organized in broad categories, then the **systematic collection**, including **Landesrecht** ([internal-law overview](https://www.fedlex.admin.ch/de/cc/internal-law/1)). The Landesrecht UI uses a **left** navigation (e.g. “Staat - Volk - Behörden”) and **right-hand** subsection listings; many pages link to **XML files** of the full instrument.
+
+### How Swiss legal XML files are organized
+
+Documents follow a consistent hierarchy:
+
+1. **Titel** (title) — top-level unit  
+2. **Kapitel** (chapter) — within a Titel  
+3. **Article** — provisions within a Kapitel  
+4. **Paragraph** — numbered subdivisions  
+5. **Letters** — further subdivisions  
+
+This regularity supports **deterministic** extraction of article bodies, metadata, and anchor points for citations.
+
+### Resource and downstream use
+
+The released **three JSON splits** (see below) are meant for **downstream legal NLP**: e.g. **citation analysis**, **graph construction**, and **benchmarking structured prediction**—including studies of **LLM reliability** when the target is a **strict JSON schema** rather than free text alone.
+
+---
+
+## Quick start
 
 ```bash
 # Install dependencies
 pip install -r requirements.txt
 
-# Run the XML scraper
-python XML_scraper.py
+# Bulk-download SR XML into fedlex_scraped_SR_XMLfiles/ (requires aiohttp, tqdm)
+python3 scrape_fedlex_xml.py
 
-# Run the simple scraper
-python simple_scraper.py
+# Split (ii): citation candidates from one SR XML (path under fedlex_scraped_SR_XMLfiles/ or elsewhere)
+python3 GPT_LLM_input_generator.py fedlex_scraped_SR_XMLfiles/SR-420.1-01072023-DE.xml
 
-# NEW: Automated article assignment (XML → JSON → Article Assignments)
-python3 automated_article_assignment.py SR-420.1-01072023-DE.xml
+# Split (iii): LLM assignments (set OPENAI_API_KEY; optional: edit MAX_FILES in the script)
+python3 query_gpt_api_parseFINAL.py
 ```
 
-## Features
+---
 
-### Advanced XML Scraper (`XML_scraper.py`)
-- **AkomaNtoso Format Support**: Parses Swiss law documents in the official AkomaNtoso XML format
-- **Hierarchical Storage**: Automatically categorizes articles by Landesrecht and Main Section based on document numbers
-- **Enhanced Text Extraction**: Extracts clean article text without duplication, excluding authorialNote content
-- **ref_articles Functionality**: Collects article references between authorialNote tags for hyperlink context
-- **SR Category URL Filtering**: Only saves URLs with `eli/cc/` structure (Swiss legal documents)
-- **Multiple Output Formats**: Generates both JSON and HTML outputs
-- **Comprehensive Metadata**: Extracts document numbers, titles, dates, and hierarchical paths
+## Repository layout
 
-### Basic Scraper (`simple_scraper.py`)
-- Uses requests + BeautifulSoup (no browser required)
-- Fallback to mock data if website scraping fails
-- Lightweight and easy to run
-- Extracts chapter numbers and titles into a structured dictionary
-- Comprehensive error handling and logging
+| Path | Role |
+|------|------|
+| `scrape_fedlex_xml.py` | Async bulk download of SR **AkomaNtoso XML** via the Fedlex **SPARQL endpoint** (`fedlex.data.admin.ch`); writes one consolidation file per SR entry into `fedlex_scraped_SR_XMLfiles/` |
+| `fedlex_scraped_SR_XMLfiles/` | **Downloaded SR XML corpus** (`SR-…-DE.xml`); primary input for `GPT_LLM_input_generator.py` and `compute_article_citation_stats.py` |
+| `GPT_LLM_input_generator.py` | **Split (ii):** structured **citation candidates** (LLM-ready JSON) → `XML_SR_Extractedfeatures_for_LLMinput/` |
+| `query_gpt_api_parseFINAL.py` | **Split (iii):** reads `XML_SR_Extractedfeatures_for_LLMinput/*.json`, calls the OpenAI API, writes `output_artikel_assignments/large_LLM_artikel_output_*.json` |
+| `compute_article_citation_stats.py` | Batch metrics over `fedlex_scraped_SR_XMLfiles/` and paired `output_artikel_assignments/` JSON |
+| `parser_prompt.txt` | Task spec bundled into `query_gpt_api_parseFINAL.py` prompts |
+| `requirements.txt` | Python dependencies |
+| `landesrecht_sections.json` | Static Landesrecht section id → title map (reference data) |
+| `main_section.json` | Main section mappings (reference data) |
+| `XML_SR_Extractedfeatures_for_LLMinput/` | **Split (ii) corpus:** `GPT_Large_LLM_input_<SR-stem>.json`; see [below](#xml_sr_extractedfeatures_for_llminput-split-ii) |
+| `output_artikel_assignments/` | **Split (iii)** outputs: `large_LLM_artikel_output_*.json` |
 
-### LLM Input Generator (`GPT_LLM_input_generator.py`)
+### Scripts and folders (data flow)
 
-This module extracts contextual information from Swiss law XML documents to create pre-trimmed JSON files for Large Language Model (LLM) processing. The goal is to provide semantic context that allows an LLM to accurately assign article values to legal cross-references.
+End-to-end relationships (inputs → script → output location):
 
-### Automated Article Assignment Pipeline (`automated_article_assignment.py`)
+1. **`scrape_fedlex_xml.py`** → **`fedlex_scraped_SR_XMLfiles/`** — SR AkomaNtoso XML via Fedlex SPARQL (`aiohttp`).
+2. **`fedlex_scraped_SR_XMLfiles/*.xml`** → **`GPT_LLM_input_generator.py`** → **`XML_SR_Extractedfeatures_for_LLMinput/GPT_Large_LLM_input_*.json`** — **split (ii)**.
+3. **`XML_SR_Extractedfeatures_for_LLMinput/*.json`** → **`query_gpt_api_parseFINAL.py`** → **`output_artikel_assignments/large_LLM_artikel_output_*.json`** — **split (iii)** (requires `OPENAI_API_KEY`; see script constants).
+4. **`compute_article_citation_stats.py`** — aggregates stats over **`fedlex_scraped_SR_XMLfiles/`** and matching **`output_artikel_assignments/`** files.
 
-**NEW**: This automation script streamlines the entire workflow from XML parsing to article assignment in a single command. It combines the LLM input generator with automated article assignment logic based on syntactic and semantic analysis rules.
+**Split (i)** (article-level document JSON from the paper) is **not** produced by a script in this repository snapshot; build it from the same SR XML with your own AkomaNtoso tooling if needed.
 
-**Usage:**
+---
+
+## Three data splits (paper-aligned)
+
+The paper releases **three complementary JSON views** of the same underlying legislation:
+
+| Split | Content | Typical artifacts in this repo |
+|-------|---------|--------------------------------|
+| **(i) Document-level JSON** | Article-granular text and metadata (titles, hierarchy, hyperlinks, `ref_articles` where extracted) | Released with the paper / derived externally from SR XML (**no generator script in this repo**) |
+| **(ii) Structured citation candidates** | Normalized items (SR links, preamble/local acronyms, `Art. …` refs) with paragraph context for LLM input | `GPT_LLM_input_generator.py` → `XML_SR_Extractedfeatures_for_LLMinput/GPT_Large_LLM_input_*.json` |
+| **(iii) LLM-based article assignments** | Predicted links from **citing** article (or preamble) to **target** SR **articles**, with confidence / reasoning | `query_gpt_api_parseFINAL.py` → `output_artikel_assignments/large_LLM_artikel_output_*.json` |
+
+Together they support **legal knowledge graph** edges, **citation** studies, and **structured extraction** benchmarks.
+
+### Output JSON (field definitions)
+
+**Explanations of variables and dictionary keys** for all three splits—**(i)** article-level document JSON, **(ii)** citation-candidate items (e.g. `item_type`, `SNIPPET`, `ARTICLE_EID`, `TARGET_SR`), and **(iii)** LLM assignment objects (e.g. `assigned_articles`, `confidence`, `reasoning`)—are given in the **SwissText 2026 paper** (data / schema subsection of the camera-ready version). This README states **which scripts and folders** produce each split; use the paper as the **normative** field reference. Example files: `XML_SR_Extractedfeatures_for_LLMinput/*.json`, `output_artikel_assignments/large_LLM_artikel_output_*.json`.
+
+### XML_SR_Extractedfeatures_for_LLMinput (split ii)
+
+This directory stores **structured citation candidates** produced **deterministically** from each SR **AkomaNtoso** XML file. It is **not** raw model output: `GPT_LLM_input_generator.py` walks the XML, detects SR links (including `href` / `fedlex:rs-uri`), preamble and in-text acronyms, and internal “Art. …” references, and emits one JSON file per instrument (`GPT_Large_LLM_input_<SR-stem>.json`). Each file is a list of typed items (`item_type`, `SNIPPET`, `ARTICLE_EID`, etc.) intended as **compact, model-ready input** for an LLM or API (e.g. `query_gpt_api_parseFINAL.py`) to resolve **which target articles** are implied when the source text cites another SR only at instrument level. Field definitions: **paper** ([above](#output-json-field-definitions)). Extraction logic: [Appendix A](#appendix-a-llm-input-generator-technical-reference). LLM output contract: [Appendix B](#appendix-b-llm-article-assignment-prompt).
+
+---
+
+## Features overview
+
+**Hybrid pipeline (paper):** **deterministic** feature extraction for **split (ii)**, then **LLM** resolution for **split (iii)**. This repository implements **SPARQL bulk download**, **`GPT_LLM_input_generator.py`**, and **`query_gpt_api_parseFINAL.py`**; **split (i)** is described for completeness but is **out of scope** for the scripts here.
+
+### SR XML bulk download (`scrape_fedlex_xml.py`)
+
+Async downloads current SR consolidations as AkomaNtoso XML into **`fedlex_scraped_SR_XMLfiles/`** via `fedlex.data.admin.ch` SPARQL (`aiohttp`, `tqdm`).
+
+### LLM input generator (`GPT_LLM_input_generator.py`) — split (ii)
+
+Builds **structured citation candidates**: **context windows** around SR references, acronyms, and internal “Art. …” mentions so an LLM can resolve **which target articles** are intended when the source cites only an SR number or shorthand.  
+
+**Addresses:** semantic ambiguity (instrument vs article), acronym chains, internal vs external references, implicit citations.  
+
+**Implementation detail:** SR link detection (`href` / `fedlex:rs-uri`), five `item_type` channels, leaf-only text extraction — [Appendix A](#appendix-a-llm-input-generator-technical-reference).
+
+### LLM article assignment client (`query_gpt_api_parseFINAL.py`) — split (iii)
+
+Loads **`parser_prompt.txt`** and project **README** as context, sends each **`GPT_Large_LLM_input_*.json`** to the OpenAI Chat Completions API, and writes **`large_LLM_artikel_output_*.json`** under **`output_artikel_assignments/`**. Configure **`MODEL_NAME`**, **`MAX_FILES`**, and API key (`OPENAI_API_KEY`) in the script.
+
+### Batch statistics (`compute_article_citation_stats.py`)
+
+Pairs XML under **`fedlex_scraped_SR_XMLfiles/`** with assignment JSON in **`output_artikel_assignments/`** for aggregate citation / article counts.
+
+---
+
+## Expected Landesrecht sections
+
+1. **Staat - Volk - Behörden** (State - People - Authorities)  
+2. **Privatrecht - Zivilrechtspflege - Vollstreckung** (Private Law - Civil Justice - Enforcement)  
+3. **Strafrecht - Strafrechtspflege - Strafvollzug** (Criminal Law - Criminal Justice - Execution)  
+4. **Schule - Wissenschaft - Kultur** (School - Science - Culture)  
+5. **Landesverteidigung** (National Defense)  
+6. **Finanzen** (Finances)  
+7. **Öffentliche Werke - Energie - Verkehr** (Public Works - Energy - Transport)  
+8. **Gesundheit - Arbeit - Soziale Sicherheit** (Health - Labor - Social Security)  
+9. **Wirtschaft - Technische Zusammenarbeit** (Economy - Technical Cooperation)  
+
+---
+
+## Requirements and installation
+
+- Python 3.7+  
+- `xml.etree.ElementTree` (stdlib)  
+- `requests`, `beautifulsoup4`, `lxml`  
+
 ```bash
-python3 automated_article_assignment.py <XML_FILE>
-
-# Example:
-python3 automated_article_assignment.py SR-420.1-01072023-DE.xml
+pip install -r requirements.txt
 ```
 
-**What it does:**
-1. Runs `GPT_LLM_input_generator.py` on your XML file
-2. Automatically analyzes the generated JSON for article assignments
-3. Applies contextual relationship analysis (syntactic + semantic)
-4. Generates the final `large_LLM_artikel_output_<SR-number>.json` file
+---
 
-**Key Features:**
-- **One-command execution**: No need to run multiple scripts manually
-- **Automated SR detection**: Extracts SR number from filename for proper self-reference handling
-- **Contextual analysis**: Applies prepositional attribution, direct marking, and isolation detection
-- **Smart article extraction**: Handles complex article formats (ranges, subsections, etc.)
-- **Comprehensive output**: Includes confidence levels and reasoning for each assignment
+## Usage examples
 
-#### Motivation
-Swiss legal documents contain complex cross-references between laws, articles, and subsections. Traditional parsing struggles with:
-- **Semantic ambiguity**: SR links may cite entire documents without specifying which articles
-- **Acronym resolution**: Legal abbreviations require context to resolve
-- **Hierarchical references**: References can be to the same document or external documents
-- **Implicit citations**: Some references are implied through acronyms defined elsewhere
+### Split (ii): citation JSON from SR XML
 
-The LLM Input Generator creates a structured context file that captures all necessary information for an LLM to resolve these ambiguities accurately.
+```bash
+python3 GPT_LLM_input_generator.py fedlex_scraped_SR_XMLfiles/SR-611.01-01012026-DE.xml
+# → XML_SR_Extractedfeatures_for_LLMinput/GPT_Large_LLM_input_SR-611.01-01012026-DE.json
+```
 
-#### Robustness Features
+For manual LLM runs (without the API script), pair that JSON with [Appendix B](#appendix-b-llm-article-assignment-prompt).
 
-##### SR Link Detection from Multiple Attributes
-Swiss law XML documents use different attributes to store SR document links. To ensure comprehensive detection:
+### Split (iii): OpenAI batch client
 
-**Dual Attribute Checking**: The generator checks both `href` and `fedlex:rs-uri` attributes for SR links.
-- **Pattern**: Uses `/eli/cc/` pattern to identify valid Swiss legal document links
-- **Flexibility**: Protocol and domain agnostic - works regardless of `http://` vs `https://` or domain variations
-- **Namespace Handling**: Tries multiple methods to access `fedlex:rs-uri`:
-  1. With namespace: `{http://fedlex.admin.ch/}rs-uri`
-  2. Without namespace: `fedlex:rs-uri`
-  3. Attribute dictionary iteration for any attribute containing `rs-uri`
+```bash
+export OPENAI_API_KEY=...
+python3 query_gpt_api_parseFINAL.py
+# → output_artikel_assignments/large_LLM_artikel_output_<SR-stem>.json
+```
 
-**Why This Matters**: Some XML entries use `href` for taxonomy/classification links while storing the actual SR document link in `fedlex:rs-uri`. By checking both attributes, we ensure no SR references are missed.
+---
 
-**Example XML Patterns Handled**:
+## Evaluation summary
+
+Results reported in the **SwissText 2026** paper (full tables and analysis in the PDF):
+
+| | |
+|--|--|
+| **Corpus** | **2,103** SR **documents** (Fedlex XML) |
+| **Scale** | **63,000+** **citation instances** (structured candidate items) |
+| **LLM strength** | Strong on **semantically complex** references where context disambiguates the target |
+| **Structured output** | **~21%** of LLM-generated assignment items **fail schema validation**; many violations are **not automatically repairable** |
+| **Takeaway** | Highlights a central bottleneck for **structured legal IE** with LLMs: generation must be **schema-constrained** or **verified** for reliable graphs and benchmarks |
+
+---
+
+## Implementation status (this repo)
+
+- **`scrape_fedlex_xml.py`:** Fedlex SPARQL → **`fedlex_scraped_SR_XMLfiles/`**  
+- **`GPT_LLM_input_generator.py`:** SR XML → **split (ii)** → **`XML_SR_Extractedfeatures_for_LLMinput/`**  
+- **`query_gpt_api_parseFINAL.py`:** split (ii) JSON → OpenAI → **split (iii)** → **`output_artikel_assignments/`**  
+- **`compute_article_citation_stats.py`:** batch stats over XML + assignment pairs  
+- **Split (i)** tooling not included in this snapshot (paper data / external parsers)  
+
+---
+
+
+
+
+## Future extensions
+
+Beyond the paper’s released splits and evaluation:
+
+1. Optional HTML navigation scraping (subsections) in addition to SPARQL XML harvest  
+2. Full structural tree export: Titel → Kapitel → Article → Paragraph  
+3. Consolidated SR-wide database and versioning aligned with Fedlex updates  
+4. Constrained decoding / grammar-based generation to **reduce the ~21% schema violation rate**  
+5. Temporal **change detection** and impact analysis using recovered dependency edges  
+
+---
+
+## License
+
+Educational and research use. Respect [fedlex.admin.ch](https://www.fedlex.admin.ch) **terms of service** and **robots.txt**.
+
+---
+
+## Appendix A: LLM input generator (technical reference)
+
+This appendix preserves the full design of `GPT_LLM_input_generator.py`: how SR links are found, how text is scoped, and what each `item_type` means.
+
+### Motivation (citation ambiguity)
+
+Swiss texts often cite **whole SR numbers** without listing articles. Resolving “which articles” needs:
+
+- **Semantic ambiguity** (document-level vs article-level)  
+- **Acronym resolution** (FHG → which SR)  
+- **Same vs other document**  
+- **Implicit** references via preamble or local definitions  
+
+The generator emits **snippets and metadata** so an LLM (or downstream rules) can disambiguate.
+
+### Robustness: SR link detection
+
+Swiss XML may put the norm URL in **`href`** or **`fedlex:rs-uri`** (with `href` sometimes pointing at taxonomy).
+
+- **Pattern:** `/eli/cc/` identifies consolidated law URLs.  
+- **Protocol/domain:** tolerant of `http`/`https` and host variants.  
+- **`fedlex:rs-uri` access:** tries `{http://fedlex.admin.ch/}rs-uri`, bare `fedlex:rs-uri`, and scanning attributes for `rs-uri`.  
+
+**Why both attributes:** some `<ref>` elements use `href` for classification and `fedlex:rs-uri` for the actual SR ELI link.  
+
+**Duplicates:** if both attributes carry distinct `eli/cc` links, both are kept; deduplication uses SNIPPET and `ARTICLE_EID` where appropriate.
+
+**Example patterns:**
+
 ```xml
-<!-- Pattern 1: SR link in href -->
+<!-- SR in href -->
 <ref href="https://fedlex.data.admin.ch/eli/cc/2016/227">SR 611.0</ref>
 
-<!-- Pattern 2: SR link in fedlex:rs-uri, taxonomy link in href -->
+<!-- SR in fedlex:rs-uri, taxonomy in href -->
 <ref 
   fedlex:rs-uri="https://fedlex.data.admin.ch/eli/cc/2016/712"
   href="https://fedlex.data.admin.ch/vocabulary/legal-taxonomy/6877">
@@ -183,433 +315,76 @@ Swiss law XML documents use different attributes to store SR document links. To 
 </ref>
 ```
 
-**Duplicate Handling**: If both attributes contain `/eli/cc/` links, both are processed. The natural deduplication logic (based on SNIPPET and ARTICLE_EID) will filter out true duplicates while preserving distinct references.
+### Detection methodologies
 
-#### Detection Methodologies
+#### 1. Preamble callback (`preamble_callback`)
 
-##### 1. **Preamble Callback (`preamble_callback`)**
-**Purpose**: Establish a reference dictionary of acronyms defined in the preamble with their associated SR links.
+**Purpose:** Dictionary of preamble acronyms → SR links.
 
-**Methodology**:
-- Scans the preamble for single-word acronyms in parentheses (e.g., "(FHG)")
-- Excludes acronyms nested within `<authorialNote>` tags
-- Locates all `<authorialNote>` elements containing SR links (eli/cc URLs)
-- Associates each acronym with the nearest SR link by element position
-- Creates a callback item listing all preamble acronyms with their SR links
+**Method:** Find single-word acronyms in parentheses (e.g. `(FHG)`), skip those inside `authorialNote`, pair with nearest `authorialNote` that contains an `eli/cc` ref; emit one summary item.
 
-**Why This Matters**: 
-Preamble acronyms are document-level definitions that are referenced throughout the entire legal document. Providing this upfront allows the LLM to understand that mentions of "FHG" throughout the document refer to "SR 611.0" without needing to re-analyze each occurrence.
+**Why:** Document-wide shorthand (“FHG”) should map to SR 611.0 everywhere without re-deriving per mention.
 
-**Edge Cases Handled**:
-- Acronyms in element `.tail` (text after closing tags)
-- Multiple SR links with varying distances from acronyms
-- Duplicate acronym definitions (only first occurrence used)
+**Edge cases:** `.tail` text; multiple nearby SR links; duplicate acronym defs (first wins).
 
-##### 2. **SR Link Detection (`SR_link_detection`)**
-**Purpose**: Capture standard legal citations with their full paragraph context.
+#### 2. SR link detection (`SR_link_detection`)
 
-**Methodology**:
-- Iterates through all `<authorialNote>` elements in the document
-- Extracts `<ref>` elements with `href` starting with `https://fedlex.data.admin.ch/eli/cc`
-- Determines context (article or preamble) by traversing parent elements
-- Extracts the complete paragraph containing the citation (from `<content><p>` tags)
-- Excludes text from other `<authorialNote>` elements in the same paragraph
-- Includes the current `<authorialNote>` text in the snippet
+**Purpose:** Standard footnote-style SR cites with **full paragraph** context.
 
-**Why This Matters**:
-The full paragraph provides semantic context about WHY the SR link is cited, which helps the LLM understand the relationship between documents and determine which specific articles are relevant.
+**Method:** All `authorialNote` nodes; refs whose `href` starts with `https://fedlex.data.admin.ch/eli/cc`; walk parents for article vs preamble; paragraph from `<content>` / `<p>`; strip other `authorialNote` text in that paragraph but keep the current note text.
 
-**Edge Cases Handled**:
-- Citations in preambles (captured as `ARTICLE_EID: "preamble"`)
-- Multiple SR links in the same paragraph (each gets its own item)
-- Nested paragraph structures (prefers `<content>` as paragraph boundary)
+**Why:** Paragraph context explains *why* the cite appears.
 
-##### 3. **SR Link with Local Acronym (`SR_link_with_local_acronym`)**
-**Purpose**: Track acronyms defined within specific articles (not in preamble) and where they're referenced.
+**Edge cases:** preamble → `ARTICLE_EID: "preamble"`; multiple refs in one paragraph; nested `<content>`.
 
-**Methodology**:
-- Detects all-caps abbreviations (2+ letters) immediately preceding `<authorialNote>` elements
-- Supports acronyms with or without parentheses (e.g., "DTI" or "(DTI)")
-- Searches the article for all subsequent mentions of the acronym
-- Extracts specific lines containing the acronym (excluding `<authorialNote>` content)
-- Only searches within `<content>` elements at leaf-level tags (`p`, `item`, `listIntroduction`, `subheading`)
+#### 3. SR link with local acronym (`SR_link_with_local_acronym`)
 
-**Why This Matters**:
-Local acronyms provide article-specific context. When "DTI" is defined in article 18, knowing where it's mentioned later in that same article helps the LLM understand the scope and relevance of the citation.
+**Purpose:** Acronym **defined in an article** (not preamble) and later uses.
 
-**Edge Cases Handled**:
-- Acronyms with special characters (e.g., "I/O", "A-B")
-- Hierarchical element duplication (only extracts from leaf-level elements)
-- Article title vs. content distinction (excludes titles)
+**Method:** ALL-CAPS token before `authorialNote`; optional parens; scan forward in that article in **leaf** content nodes for mentions.
 
-##### 4. **Preamble Acronym References (`preamble_acronym`)**
-**Purpose**: Detect when preamble-defined acronyms are referenced in articles and capture the context.
+**Why:** Article-local defs (e.g. “DTI” in Art. 18) constrain interpretation.
 
-**Methodology**:
-- Uses the preamble acronym dictionary from the callback
-- Scans all elements in each article (excluding `<authorialNote>` content)
-- Searches both element `.text` and `.tail` for acronym mentions
-- Collects all contexts within the same article where the acronym appears
-- Combines multiple contexts into a single snippet with "..." separators
-- Creates one JSON item per article per preamble acronym
+**Edge cases:** `I/O`, `A-B`; leaf-only extraction; titles excluded.
 
-**Why This Matters**:
-When "FHG" (defined in preamble as SR 611.0) is mentioned in article 27, the LLM needs to know that this reference implicitly cites SR 611.0. The combined contexts show all places where the implicit citation is relevant.
+#### 4. Preamble acronym in body (`preamble_acronym`)
 
-**Edge Cases Handled**:
-- Multiple references to the same acronym in one article (combined into one item)
-- References in subheadings, list items, and paragraphs
-- Avoiding duplication with explicit SR links in `<authorialNote>`
+**Purpose:** Body text uses a **preamble** acronym → implicit cite to that SR.
 
-##### 5. **Artikel References (`artikel_reference`)**
-**Purpose**: Capture cross-references to other articles within the same or related documents.
+**Method:** Use preamble map; scan article text (not `authorialNote`); merge contexts per article+acronym with `...`.
 
-**Methodology**:
-- Pattern matching for "Art. ##" or "Artikel ##" with optional letters (e.g., "Art. 27b")
-- Only searches within `<content>` elements (excludes article titles/headings)
-- Restricts to leaf-level elements (`p`, `item`, `listIntroduction`, `subheading`)
-- Excludes any text within `<authorialNote>` elements
-- Deduplicates against existing snippets from other detection methods
-- Creates one item per unique line containing an article reference
+**Why:** “… gemäss FHG …” in Art. 27 implies SR 611.0 without a fresh footnote.
 
-**Why This Matters**:
-Article cross-references indicate relationships between legal provisions. "See Artikel 27b" tells the LLM that the current article depends on or relates to another specific article, which is crucial for semantic article assignment.
+**Edge cases:** multiple mentions in one article (one item); subheadings/lists; avoid duplicating explicit footnote items.
 
-**Edge Cases Handled**:
-- Sub-articles with letters (27a, 27b, 30a)
-- Article ranges (Art. 13–18)
-- Hierarchical duplication (parent `<content>` vs. child `<p>`)
-- Overlap with other detection methods (prevents duplicate snippets)
+#### 5. Artikel references (`artikel_reference`)
 
-#### Leaf-Level Element Strategy
+**Purpose:** Internal “Art. …” / “Artikel …” cross-refs (same or related act).
 
-To avoid hierarchical duplication, the generator only extracts text from specific "leaf-level" elements:
-- `<p>` - Paragraph text
-- `<item>` - List items
-- `<listIntroduction>` - List introductory text
-- `<subheading>` - Section subheadings
+**Method:** Regex in **leaf** nodes under `<content>` only; dedupe vs other methods.
 
-This ensures that if "Artikel 27b" appears in a `<p>` tag within an `<item>` tag within a `<content>` tag, it's only extracted once from the most specific element (`<p>`), not three times.
+**Why:** Links provisions (“see Art. 27b”) for assignment and graph logic.
 
-#### Output Structure
+**Edge cases:** 27a/27b; ranges like Art. 13–18; parent/child duplication.
 
-Each detection method produces JSON items with consistent structure:
+### Leaf-level element strategy
 
-```json
-{
-  "item_type": "SR_link_detection",
-  "ITEM": 5,
-  "ARTICLE_EID": "art_18",
-  "TARGET_SR": "SR 611.0",
-  "TARGET_URL": "https://fedlex.data.admin.ch/eli/cc/2006/227",
-  "SNIPPET": "Full paragraph context...",
-  "INSIDE_AUTHORIALNOTE": "Text within the authorialNote"
-}
-```
+To avoid counting the same string in nested wrappers, extraction uses leaves only:
 
-Special fields by item type:
-- `preamble_callback`: `acronyms` array with `{acronym, sr_link, url}`
-- `SR_link_with_local_acronym`: `acronym`, `snippet_acronym` array
-- `preamble_acronym`: `preamble_acronym_name`
-- `artikel_reference`: No URL or TARGET_SR fields
+- `<p>`, `<item>`, `<listIntroduction>`, `<subheading>`
 
-## Output Format
+So a phrase nested as `content > item > p` is taken once from `<p>`.
 
-### XML Scraper Output
-The XML scraper generates structured article data:
-```json
-{
-  "article_id": "901.022.2_art_5",
-  "hierarchical_storage": [
-    "Landesrecht: Wirtschaft - Technische Zusammenarbeit",
-    "Main Section: Regionalpolitik"
-  ],
-  "document_number": "901.022.2",
-  "document_title": "Verordnung des WBF über die Gewährung von Steuererleichterungen im Rahmen der Regionalpolitik",
-  "article_number": "Art. 5",
-  "article_title": "Lehrstellen und Personalverleih",
-  "article_text": "Lehrstellen werden als Arbeitsplätze angerechnet...",
-  "hyperlinks": [
-    {
-      "url": "https://fedlex.data.admin.ch/eli/cc/1991/408_408_408",
-      "text": "SR 823.111",
-      "target_document": "SR 1991.408_408_408",
-      "ref_articles": ["27"]
-    }
-  ],
-  "article_url": "https://www.fedlex.admin.ch/eli/cc/2016/350/de#art_5",
-  "document_home_url": "https://www.fedlex.admin.ch/eli/cc/2016/350/de"
-}
-```
+### JSON keys (split ii)
 
-### Simple Scraper Output
-The simple scraper generates section mappings:
-```python
-{
-    "1": "Staat - Volk - Behörden",
-    "2": "Privatrecht - Zivilrechtspflege - Vollstreckung",
-    "3": "Strafrecht - Strafrechtspflege - Strafvollzug",
-    # ... more sections
-}
-```
+**Normative definitions** of each key and `item_type` variant appear in the **paper**. The generator follows the detection rules above; inspect emitted files under `XML_SR_Extractedfeatures_for_LLMinput/` for concrete instances.
 
-## Expected Landesrecht Sections
+---
 
-Based on the Swiss legal system, the scraper should extract these main sections:
-
-1. **Staat - Volk - Behörden** (State - People - Authorities)
-2. **Privatrecht - Zivilrechtspflege - Vollstreckung** (Private Law - Civil Justice - Enforcement)
-3. **Strafrecht - Strafrechtspflege - Strafvollzug** (Criminal Law - Criminal Justice - Execution)
-4. **Schule - Wissenschaft - Kultur** (School - Science - Culture)
-5. **Landesverteidigung** (National Defense)
-6. **Finanzen** (Finances)
-7. **Öffentliche Werke - Energie - Verkehr** (Public Works - Energy - Transport)
-8. **Gesundheit - Arbeit - Soziale Sicherheit** (Health - Labor - Social Security)
-9. **Wirtschaft - Technische Zusammenarbeit** (Economy - Technical Cooperation)
-
-## Requirements
-
-- Python 3.7+
-- xml.etree.ElementTree (built-in)
-- requests
-- beautifulsoup4
-- lxml
-
-## Installation
-
-```bash
-# Install Python dependencies
-pip install -r requirements.txt
-```
-
-## Usage Examples
-
-### XML Scraper Usage
-```python
-from XML_scraper import SwissLawXMLScraper
-
-# Initialize scraper
-scraper = SwissLawXMLScraper()
-
-# Parse XML file
-articles = scraper.parse_xml_file('SR-901.022.2-01072016-DE.xml')
-
-# Print summary
-scraper.print_articles_summary()
-
-# Save to JSON and HTML
-scraper.save_articles_to_json()
-scraper.save_articles_to_html()
-```
-
-### Simple Scraper Usage
-```python
-from simple_scraper import SimpleSwissLawScraper
-
-# Initialize scraper
-scraper = SimpleSwissLawScraper()
-
-# Scrape sections
-sections = scraper.scrape_landesrecht_sections()
-
-# Print results
-scraper.print_sections()
-
-# Save to file
-scraper.save_sections_to_file("my_sections.json")
-```
-
-## Current Status
-
-The project has successfully implemented:
-
-✅ **XML Parsing**: Complete AkomaNtoso XML document parsing  
-✅ **Hierarchical Storage**: Automatic categorization by document numbers  
-✅ **Text Extraction**: Clean article text without duplication  
-✅ **ref_articles**: Contextual article reference collection  
-✅ **URL Filtering**: SR category URL filtering (`eli/cc/` structure)  
-✅ **Multiple Documents**: Support for SR-613.11, SR-721.101, SR-901.022.2  
-✅ **Output Formats**: JSON and HTML generation  
-
-## Troubleshooting
-
-### Website Access Issues
-If the scraper doesn't work:
-1. Check your internet connection
-2. Verify the website is accessible
-3. The scraper will fall back to mock data if needed
-
-### XML Parsing Issues
-If XML parsing fails:
-1. Check XML file format and encoding
-2. Verify AkomaNtoso namespace declarations
-3. Check for malformed XML elements
-
-### No Sections Found
-If no sections are found:
-1. The website structure may have changed
-2. The scraper will fall back to mock data
-3. Check the logs for specific error messages
-
-## Next Steps
-
-This scraper provides the foundation for:
-1. Extracting subsections and sub-subsections
-2. Downloading XML files for each section
-3. Parsing the hierarchical structure (Titel → Kapitel → Article → Paragraph)
-4. Building a comprehensive Swiss law database
-5. Training LLMs on Swiss legal language and structure
-6. Automated legal change detection and impact analysis
-
-## LLM Article Assignment Prompt
+## Appendix B: LLM article assignment prompt
 
 ### Purpose
-The generated JSON file (e.g., `GPT_Large_LLM_input_725-11.json`) provides all necessary context for an LLM to assign specific article numbers to SR link citations. Many Swiss legal citations reference entire documents (e.g., "SR 611.0") without specifying which articles within that document are relevant. The LLM's task is to analyze the context and determine the appropriate article assignments.
 
-### Prompt Template
+Files under `XML_SR_Extractedfeatures_for_LLMinput/` (`GPT_Large_LLM_input_*.json`) bundle cross-reference context. Many cites name only **SR x.x** (whole law). The LLM must return **which articles** apply (or a controlled “whole document” label) in a **fixed JSON shape** per item. **Semantics of output fields** for split (iii) are specified in the **paper** and in the template below.
 
-```
-You are a legal document analyst specializing in Swiss federal law (Systematische Rechtssammlung).
-
-TASK: Analyze the provided JSON file containing Swiss law cross-references and assign specific article numbers to each SR link citation based on context.
-
-INPUT FILE: [filename].json
-
-STRUCTURE:
-The JSON file contains items with 5 different detection methods (item_type):
-
-1. preamble_callback: Reference dictionary of acronyms defined in the preamble
-   - Contains: acronym name, sr_link, url
-   - Use this to understand document-level acronym definitions
-
-2. SR_link_detection: Standard SR link citations with paragraph context
-   - Contains: ARTICLE_EID, TARGET_SR, TARGET_URL, SNIPPET, INSIDE_AUTHORIALNOTE
-   - The SNIPPET shows the full paragraph where the citation appears
-   - INSIDE_AUTHORIALNOTE shows the exact citation text
-
-3. SR_link_with_local_acronym: SR links with article-specific acronyms
-   - Contains all fields from SR_link_detection plus:
-     - acronym: The abbreviation defined in this article
-     - snippet_acronym: Where the acronym is mentioned in the article
-   - Use snippet_acronym to understand the scope of the acronym's usage
-
-4. preamble_acronym: Implicit citations via preamble acronyms
-   - Contains: ARTICLE_EID, TARGET_SR (from preamble), SNIPPET, preamble_acronym_name
-   - The article references the preamble acronym without an explicit SR link
-   - Treat these as implicit citations to the TARGET_SR document
-
-5. artikel_reference: Cross-references to other articles
-   - Contains: ARTICLE_EID, SNIPPET (just the line with "Art. ##")
-   - These indicate relationships between articles
-   - May reference articles within the same document or implicitly to cited documents
-
-ASSIGNMENT RULES:
-
-1. CONTEXT ANALYSIS:
-   - Read the SNIPPET carefully to understand WHY the SR link is cited
-   - Look for specific article numbers mentioned near the citation (e.g., "Art. 29 FHG")
-   - Consider the legal topic being discussed in the paragraph
-
-2. EDGE CASE: Citations Without Article Numbers
-   - Some citations reference entire documents: "gestützt auf das Finanzhaushaltgesetz vom 7. Oktober 2005 SR 611.0 (FHG)"
-   - If no specific article is mentioned in the context, assign: "General reference - entire document"
-   - If the context implies multiple articles, list them: ["Art. 13", "Art. 14", "Art. 15"]
-
-3. EDGE CASE: Self-References
-   - artikel_reference items often cite articles within the SAME document
-   - Check if the referenced article number matches other ARTICLE_EID values in the file
-   - If it's a self-reference, note: "Internal reference within current document"
-
-4. EDGE CASE: Acronym-Based Citations
-   - preamble_acronym items are implicit citations through acronyms
-   - Example: "Art. 2 FHG" in article text, where FHG = SR 611.0
-   - Extract the article number from the SNIPPET where the acronym appears
-   - Format: "Art. 2" (of SR 611.0)
-
-5. EDGE CASE: Article Ranges
-   - Some citations reference ranges: "Art. 13–18 FHG"
-   - Assign as: ["Art. 13", "Art. 14", "Art. 15", "Art. 16", "Art. 17", "Art. 18"]
-   - Or as a range string: "Art. 13-18"
-
-6. COMBINED REFERENCES:
-   - snippet_acronym in SR_link_with_local_acronym shows where the acronym is used
-   - Use this to identify related article references
-   - Example: If snippet_acronym contains "gemäss Art. 30a", assign "Art. 30a"
-
-7. DISAMBIGUATION:
-   - Multiple SR links may cite the same document
-   - Use the specific context (SNIPPET) to distinguish which articles each refers to
-   - Each JSON item should get its own independent article assignment
-
-OUTPUT FORMAT:
-For each item in the JSON (except preamble_callback), provide:
-
-{
-  "ITEM": [item number],
-  "ARTICLE_EID": [source article],
-  "TARGET_SR": [target document],
-  "assigned_articles": [list of article numbers or "General reference - entire document"],
-  "confidence": [high/medium/low],
-  "reasoning": [brief explanation of your assignment]
-}
-
-EXAMPLE:
-Given this item:
-{
-  "item_type": "preamble_acronym",
-  "ARTICLE_EID": "art_27_a",
-  "TARGET_SR": "SR 611.0",
-  "SNIPPET": "ausserordentliche Einnahmen und Ausgaben nach den Artikeln 13 Absatz 2 und 15 FHG.",
-  "preamble_acronym_name": "FHG"
-}
-
-Your response:
-{
-  "ITEM": "N/A",
-  "ARTICLE_EID": "art_27_a",
-  "TARGET_SR": "SR 611.0",
-  "assigned_articles": ["Art. 13 Abs. 2", "Art. 15"],
-  "confidence": "high",
-  "reasoning": "Snippet explicitly mentions 'Artikeln 13 Absatz 2 und 15 FHG'. Clear reference to specific articles."
-}
-
-SPECIAL INSTRUCTIONS:
-- Process all items systematically
-- Use the preamble_callback as a reference dictionary throughout
-- Cross-reference artikel_reference items with SR links to identify implicit connections
-- If context is ambiguous, mark confidence as "low" and explain why
-- Be conservative: if no articles are clearly indicated, use "General reference - entire document"
-```
-
-### Usage Example
-
-```bash
-# Generate the JSON input file (input file is required)
-python3 GPT_LLM_input_generator.py SR-611.01-01012026-DE.xml
-
-# Output file is automatically named based on input file:
-# Input:  SR-611.01-01012026-DE.xml
-# Output: GPT_Large_LLM_input_SR-611.01-01012026-DE.json
-
-# If no input file is provided, the script will show usage and exit:
-# python3 GPT_LLM_input_generator.py
-# Usage: python3 GPT_LLM_input_generator.py <XML_FILE>
-
-# Provide the JSON file and prompt to your LLM
-# (OpenAI API, Claude, Gemini, etc.)
-
-# The LLM will output article assignments for each citation
-```
-
-### Expected LLM Capabilities
-
-The LLM should be able to:
-- **Semantic understanding**: Interpret legal German text to identify implicit article references
-- **Pattern recognition**: Recognize article citation patterns like "Art. 13 Abs. 2", "Artikel 27b", "Art. 13–18"
-- **Context integration**: Use information from multiple JSON items to resolve ambiguous references
-- **Acronym resolution**: Apply preamble acronym mappings consistently throughout the document
-- **Cross-referencing**: Identify when artikel_reference items relate to SR link citations
-
-## License
-
-This project is for educational and research purposes. Please respect the Swiss federal law website's terms of service and robots.txt file.
+**Paper finding:** in large-scale runs, a substantial fraction of raw LLM outputs **did not conform** to this schema (~**21%**); most errors could **not** be recovered automatically. When reproducing or extending this work, use **validation**, **repair heuristics**, or **constrained generation** where possible.

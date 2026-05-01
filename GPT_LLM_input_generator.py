@@ -15,6 +15,10 @@ import os
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+# Split (ii): JSON files consumed by LLM / API clients (see README)
+LLM_INPUT_OUTPUT_DIR = os.path.join(BASE_DIR, "XML_SR_Extractedfeatures_for_LLMinput")
+
 class LegalRefExtractor:
     """Extracts legal cross-references from Swiss law XML documents"""
     
@@ -885,7 +889,10 @@ def main():
     # Generate output filename based on input filename
     base_name = os.path.basename(xml_file)  # Remove path if present
     name_without_ext = os.path.splitext(base_name)[0]  # Remove .xml extension
-    output_file = f"GPT_Large_LLM_input_{name_without_ext}.json"
+    os.makedirs(LLM_INPUT_OUTPUT_DIR, exist_ok=True)
+    output_file = os.path.join(
+        LLM_INPUT_OUTPUT_DIR, f"GPT_Large_LLM_input_{name_without_ext}.json"
+    )
     
     # Create extractor
     extractor = LegalRefExtractor()

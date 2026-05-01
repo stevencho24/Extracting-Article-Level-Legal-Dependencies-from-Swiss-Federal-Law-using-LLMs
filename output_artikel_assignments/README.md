@@ -1,6 +1,6 @@
 # Article Assignment Output
 
-This folder contains the article assignment analysis results for Swiss law documents processed by the GPT_LLM_input_generator.
+This folder contains the article assignment analysis results for Swiss law documents. **Split (ii) inputs** (citation-candidate JSON from `GPT_LLM_input_generator.py`) live in the sibling directory **`XML_SR_Extractedfeatures_for_LLMinput/`**; filenames referenced below as `GPT_Large_LLM_input_*.json` are stored there.
 
 ## Purpose
 

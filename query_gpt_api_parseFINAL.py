@@ -6,7 +6,7 @@ from openai import OpenAI
 
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-INPUT_DIR = os.path.join(BASE_DIR, "GPT_generated_LLM_input")
+INPUT_DIR = os.path.join(BASE_DIR, "XML_SR_Extractedfeatures_for_LLMinput")
 OUTPUT_DIR = os.path.join(BASE_DIR, "output_artikel_assignments")
 PARSER_PROMPT_PATH = os.path.join(BASE_DIR, "parser_prompt.txt")
 README_PATH = os.path.join(BASE_DIR, "README.md")
