@@ -22,10 +22,6 @@ This repository is the **official companion** to the paper: it implements the **
 | **Data splits** | Document JSON, citation-candidate JSON, assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
 | **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
 
-**Reproducibility:** install dependencies, run the pipelines in [Quick start](#quick-start). **JSON field / variable definitions** for the three splits are in the **paper** ([Output JSON](#output-json-field-definitions)). Generator implementation: [Appendix A](#appendix-a-llm-input-generator-technical-reference). The OpenAI client uses **`parser_prompt.txt`** as the task spec for split (iii).
-
-**How this README is organized:** **Paper front matter** ([Abstract](#abstract), [Contributions](#contributions), [Citation](#citation), [Acknowledgments](#acknowledgments)) → **context** ([Motivation, domain, and context](#motivation-domain-and-context)) → **hands-on** ([Quick start](#quick-start), [Repository layout](#repository-layout), [Three data splits](#three-data-splits-paper-aligned), [Output JSON](#output-json-field-definitions), [Features](#features-overview), [Usage](#usage-examples)) → **evaluation & ops** ([Evaluation summary](#evaluation-summary), [Implementation status](#implementation-status-this-repo), [Future extensions](#future-extensions), [License](#license)) → **technical appendix** ([Appendix A](#appendix-a-llm-input-generator-technical-reference)).
-
 **Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference) for generator detail.
 
 ---
