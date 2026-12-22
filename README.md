@@ -1,6 +1,7 @@
 # Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs
 
-**Accepted at [SwissText 2026](https://www.swisstext.org/current/)** — the 11th Swiss Text Analytics Conference (University of Zurich, 10 June 2026).
+[![SwissText 2026](https://img.shields.io/badge/SwissText-2026-blue)](https://aclanthology.org/2026.swisstext-1.13/)
+[![Paper](https://img.shields.io/badge/ACL_Anthology-Paper-b31b1b)](https://aclanthology.org/2026.swisstext-1.13.pdf)
 
 ## Overview
 <p align="center">
