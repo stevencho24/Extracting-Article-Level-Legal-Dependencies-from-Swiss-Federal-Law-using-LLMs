@@ -151,20 +151,38 @@ python3 query_gpt_api_parseFINAL.py
 
 ## Repository layout
 
-| Path | Role |
-|------|------|
-| `scrape_fedlex_xml.py` | Async bulk download of SR **AkomaNtoso XML** via the Fedlex **SPARQL endpoint** (`fedlex.data.admin.ch`); writes one consolidation file per SR entry into `fedlex_scraped_SR_XMLfiles/` |
-| `fedlex_scraped_SR_XMLfiles/` | **Downloaded SR XML corpus** (`SR-…-DE.xml`); primary input for `GPT_LLM_input_generator.py` and `compute_article_citation_stats.py` |
-| `GPT_LLM_input_generator.py` | **Split (ii):** structured **citation candidates** (LLM-ready JSON) → `XML_SR_Extractedfeatures_for_LLMinput/` |
-| `query_gpt_api_parseFINAL.py` | **Split (iii):** reads `XML_SR_Extractedfeatures_for_LLMinput/*.json`, calls the OpenAI API, writes `output_artikel_assignments/large_LLM_artikel_output_*.json` |
-| `compute_article_citation_stats.py` | Batch metrics over `fedlex_scraped_SR_XMLfiles/` and paired `output_artikel_assignments/` JSON |
-| `parser_prompt.txt` | Task spec bundled into `query_gpt_api_parseFINAL.py` prompts |
-| `requirements.txt` | Python dependencies |
-| `landesrecht_sections.json` | Static Landesrecht section id → title map (reference data) |
-| `main_section.json` | Main section mappings (reference data) |
-| `XML_SR_Extractedfeatures_for_LLMinput/` | **Split (ii) corpus:** `GPT_Large_LLM_input_<SR-stem>.json`; see [below](#xml_sr_extractedfeatures_for_llminput-split-ii) |
-| `output_artikel_assignments/` | **Split (iii)** outputs: `large_LLM_artikel_output_*.json` |
+```text
+.
+├── 1. Data Acquisition
+│   ├── scrape_fedlex_xml.py                 # Download legislation via SPARQL
+│   └── fedlex_scraped_SR_XMLfiles/          # Raw Akoma Ntoso XML corpus
+│
+├── 2. Deterministic Context Extraction
+│   ├── GPT_LLM_input_generator.py           # Extract citations and relevant context
+│   └── XML_SR_Extractedfeatures_for_LLMinput/
+│       └── GPT_Large_LLM_input_*.json      # Structured citation candidates (ii)
+│
+├── 3. LLM-Based Semantic Resolution
+│   ├── parser_prompt.txt                    # Article assignment instructions
+│   ├── query_gpt_api_parseFINAL.py          # GPT-5.1 API inference
+│   └── output_artikel_assignments/
+│       └── large_LLM_artikel_output_*.json # Predicted article dependencies (iii)
+│
+├── 4. Statistical Analysis
+│   └── compute_article_citation_stats.py    # Corpus and citation statistics
+│
+└── Supporting Resources
+    ├── landesrecht_sections.json           # Top-level legislative categories
+    ├── main_section.json                   # Legislative subdivisions
+    ├── requirements.txt                    # Python dependencies
+    └── swiss-law-branches.png              # Pipeline architecture diagram
+```
 
+> Files are grouped by processing stage for readability. Numbered headings
+> represent logical stages rather than physical directories. The document-level
+> JSON exporter for split (i) is external to this repository.
+
+---
 ### Scripts and folders (data flow)
 
 End-to-end relationships (inputs → script → output location):
