@@ -21,7 +21,7 @@ This repository is the **official companion** to the paper: it implements the **
 | **Data splits** | Document JSON, Citation-candidates JSON, Dependency Assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
 | **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
 
-**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference).
+**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Evaluation summary](#evaluation-summary) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference).
 
 ---
 
@@ -46,10 +46,44 @@ Results reported in the **SwissText 2026** paper (full tables and analysis in th
 
 ## Contributions
 
-- **Three JSON data splits** for Swiss federal legislation: (1) **article-level document content**, (2) **LLM-ready structured citation candidates**, and (3) **LLM-based article assignments** linking citing and cited provisions.  
-- A **hybrid deterministic–LLM pipeline** for extracting **article-level legal dependencies** from Fedlex XML.  
-- A **large-scale empirical analysis** on **2,103 SR documents** and **63,000+ citation instances**: LLMs help on semantically ambiguous references, but **structured output** remains a bottleneck (**~21%** of generated items **violate the target schema**, often **unrecoverably**).
+### 1. Hybrid deterministic–LLM extraction framework
 
+Developed an end-to-end pipeline for constructing article-level dependency networks from Swiss federal legislation, combining deterministic XML parsing with LLM-based semantic reasoning.
+
+- Automated legislative corpus acquisition through the Fedlex SPARQL endpoint.
+- Implemented hierarchical XML parsing to preserve document structure, article identifiers and citation provenance.
+- Developed deterministic context trimming to isolate relevant citation passages while reducing unnecessary LLM input.
+- Leveraged GPT-5.1 to resolve semantically ambiguous references and associate cited provisions with their originating articles.
+
+### 2. Structured citation feature extraction
+
+Designed five complementary extraction mechanisms to capture explicit and implicit legal dependencies.
+
+| Extraction mechanism | Purpose |
+|---|---|
+| Preamble callback | Map legislative acronyms to their corresponding statutes |
+| SR link detection | Identify explicit cross-document legislative references |
+| Local acronym resolution | Track statute abbreviations defined within individual articles |
+| Preamble acronym resolution | Resolve implicit references inherited from the preamble |
+| Article reference detection | Identify provision-level references within textual context |
+
+### 3. Machine-readable legal NLP resources
+
+Produced three complementary JSON datasets spanning **2,103 legislative documents** and **63,821 citation candidates**.
+
+| Dataset | Content | Downstream application |
+|---|---|---|
+| Document-level JSON | Article text, metadata and legislative hierarchy | Legal retrieval and corpus analysis |
+| Citation-candidate JSON | Extracted references, contextual snippets and source identifiers | Semantic resolution and LLM fine-tuning |
+| Article-assignment JSON | Predicted dependencies, confidence and reasoning | Legal knowledge graphs and dependency analysis |
+
+### 4. Empirical analysis of LLM reliability
+
+Conducted large-scale structural evaluation and targeted manual verification to characterize the capabilities and limitations of LLM-based legal information extraction.
+
+- Established an edge-case validation set covering diverse legal citation patterns.
+- Quantified schema compliance, end-to-end structural coverage and post-processing recoverability.
+- Identified source-article attribution as the dominant structural failure mode, motivating subsequent research into constrained generation and supervised fine-tuning.
 ---
 
 ## Citation
