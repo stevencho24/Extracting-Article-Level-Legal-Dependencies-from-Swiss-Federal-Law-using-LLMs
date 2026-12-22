@@ -67,17 +67,7 @@ Designed five complementary extraction mechanisms to capture explicit and implic
 | Preamble acronym resolution | Resolve implicit references inherited from the preamble |
 | Article reference detection | Identify provision-level references within textual context |
 
-### 3. Machine-readable legal NLP resources
-
-Produced three complementary JSON datasets spanning **2,103 legislative documents** and **63,821 citation candidates**.
-
-| Dataset | Content | Downstream application |
-|---|---|---|
-| Document-level JSON | Article text, metadata and legislative hierarchy | Legal retrieval and corpus analysis |
-| Citation-candidate JSON | Extracted references, contextual snippets and source identifiers | Semantic resolution and LLM fine-tuning |
-| Article-assignment JSON | Predicted dependencies, confidence and reasoning | Legal knowledge graphs and dependency analysis |
-
-### 4. Empirical analysis of LLM reliability
+### 3. Empirical analysis of LLM reliability
 
 Conducted large-scale structural evaluation and targeted manual verification to characterize the capabilities and limitations of LLM-based legal information extraction.
 
