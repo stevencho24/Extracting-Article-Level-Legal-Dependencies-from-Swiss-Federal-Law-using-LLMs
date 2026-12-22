@@ -241,15 +241,27 @@ python3 query_gpt_api_parseFINAL.py
 
 Results reported in the **SwissText 2026** paper (full tables and analysis in the PDF):
 
-| | |
-|--|--|
-| **Corpus** | **2,103** SR **documents** (Fedlex XML) |
-| **Scale** | **63,000+** **citation instances** (structured candidate items) |
-| **LLM strength** | Strong on **semantically complex** references where context disambiguates the target |
-| **Structured output** | **~21%** of LLM-generated assignment items **fail schema validation**; many violations are **not automatically repairable** |
-| **Takeaway** | Highlights a central bottleneck for **structured legal IE** with LLMs: generation must be **schema-constrained** or **verified** for reliable graphs and benchmarks |
-
+| Metric | Result |
+|---|---:|
+| SR documents processed | 2,103 |
+| Citation candidates extracted | 63,821 |
+| Structurally valid assignments | 50,240 (78.72%) |
+| Schema violations | 13,581 (21.28%) |
+| Recoverable violations | 1,624 (11.96% of violations) |
+| Unrecoverable violations | 11,957 (88.04% of violations) |
+| Manual verification accuracy on 30 selected documents | 100% |
 ---
+### Key findings
+
+- **Semantic resolution:** Following iterative refinement, the pipeline correctly resolved all extracted dependencies across 30 manually verified documents covering every identified citation edge-case category.
+- **Structured output reliability:** 21.28% of generated assignments violated the expected JSON schema.
+- **Failure analysis:** 99.68% of unrecoverable violations involved a missing `ARTICLE_EID`, preventing reliable association between a citation and its originating article.
+
+These findings motivate schema-constrained generation and supervised fine-tuning to improve structured output reliability.
+
+> Manual verification was limited to 30 selected documents. The 78.72% corpus-wide coverage measures structural validity, not semantic accuracy.
+
+See [Section 5 of the published paper](https://aclanthology.org/2026.swisstext-1.13.pdf#page=4) for the complete evaluation.
 
 ## Implementation status (this repo)
 
