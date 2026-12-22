@@ -266,29 +266,6 @@ python3 query_gpt_api_parseFINAL.py
 ---
 
 
-### Key findings
-
-- **Semantic resolution:** Following iterative refinement, the pipeline correctly resolved all extracted dependencies across 30 manually verified documents covering every identified citation edge-case category.
-- **Structured output reliability:** 21.28% of generated assignments violated the expected JSON schema.
-- **Failure analysis:** 99.68% of unrecoverable violations involved a missing `ARTICLE_EID`, preventing reliable association between a citation and its originating article.
-
-These findings motivate schema-constrained generation and supervised fine-tuning to improve structured output reliability.
-
-> Manual verification was limited to 30 selected documents. The 78.72% corpus-wide coverage measures structural validity, not semantic accuracy.
-
-See [Section 5 of the published paper](https://aclanthology.org/2026.swisstext-1.13.pdf#page=4) for the complete evaluation.
-
-## Implementation status (this repo)
-
-- **`scrape_fedlex_xml.py`:** Fedlex SPARQL → **`fedlex_scraped_SR_XMLfiles/`**  
-- **`GPT_LLM_input_generator.py`:** SR XML → **split (ii)** → **`XML_SR_Extractedfeatures_for_LLMinput/`**  
-- **`query_gpt_api_parseFINAL.py`:** split (ii) JSON → OpenAI → **split (iii)** → **`output_artikel_assignments/`**  
-- **`compute_article_citation_stats.py`:** batch stats over XML + assignment pairs  
-- **Split (i)** tooling not included in this snapshot (paper data / external parsers)  
-
----
-
-
 
 
 ## Future extensions
