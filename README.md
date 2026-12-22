@@ -249,7 +249,6 @@ Results reported in the **SwissText 2026** paper (full tables and analysis in th
 | Schema violations | 13,581 (21.28%) |
 | Recoverable violations | 1,624 (11.96% of violations) |
 | Unrecoverable violations | 11,957 (88.04% of violations) |
-| Manual verification accuracy on 30 selected documents | 100% |
 ---
 ### Key findings
 
