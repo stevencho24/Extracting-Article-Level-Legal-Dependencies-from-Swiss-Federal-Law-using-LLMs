@@ -31,6 +31,19 @@ This repository is the **official companion** to the paper: it implements the **
 Understanding dependencies between legal provisions is essential for analyzing statutory corpora; yet, such relationships are rarely available in machine-readable form. We present a hybrid pipeline for extracting article-level dependencies from Swiss federal legislation on Fedlex, combining deterministic XML preprocessing with large language model (LLM)–based semantic resolution. Additionally, we release three complementary data splits—document-level JSON, structured citation candidates, and LLM-based article assignments—to support downstream legal NLP research. We evaluate our approach on 2,103 SR documents, yielding over 63,000 citation instances. While LLMs are effective at resolving semantically complex references, we observe substantial limitations in structured output reliability: approximately 21% of generated items violate the expected schema, with most errors being unrecoverable. Our findings highlight a key challenge in applying LLMs to structured legal information extraction and provide a new resource for tasks such as legal knowledge graph construction, citation analysis, and benchmarking structured prediction in the legal domain.
 
 ---
+## Evaluation summary
+
+Results reported in the **SwissText 2026** paper (full tables and analysis in the PDF):
+
+| Metric | Result |
+|---|---:|
+| SR documents processed | 2,103 |
+| Citation candidates extracted | 63,821 |
+| Structurally valid assignments | 50,240 (78.72%) |
+| Schema violations | 13,581 (21.28%) |
+| Recoverable violations | 1,624 (11.96% of violations) |
+| Unrecoverable violations | 11,957 (88.04% of violations) |
+---
 
 ## Contributions
 
@@ -237,19 +250,7 @@ python3 query_gpt_api_parseFINAL.py
 
 ---
 
-## Evaluation summary
 
-Results reported in the **SwissText 2026** paper (full tables and analysis in the PDF):
-
-| Metric | Result |
-|---|---:|
-| SR documents processed | 2,103 |
-| Citation candidates extracted | 63,821 |
-| Structurally valid assignments | 50,240 (78.72%) |
-| Schema violations | 13,581 (21.28%) |
-| Recoverable violations | 1,624 (11.96% of violations) |
-| Unrecoverable violations | 11,957 (88.04% of violations) |
----
 ### Key findings
 
 - **Semantic resolution:** Following iterative refinement, the pipeline correctly resolved all extracted dependencies across 30 manually verified documents covering every identified citation edge-case category.
