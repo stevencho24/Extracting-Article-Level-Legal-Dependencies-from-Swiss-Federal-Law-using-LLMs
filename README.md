@@ -3,6 +3,11 @@
 **Accepted at [SwissText 2026](https://www.swisstext.org/current/)** — the 11th Swiss Text Analytics Conference (University of Zurich, 10 June 2026).
 
 ## Overview
+<p align="center">
+  <img src="./swiss-law-branches.svg"
+       alt="Swiss Federal Law Article-Level Dependency Extraction Pipeline"
+       width="100%">
+</p>
 
 This repository is the **official companion** to the paper: it implements the **deterministic citation-feature extraction** and **LLM-based assignment** stages of our **hybrid pipeline** for Swiss **SR** law on [Fedlex](https://www.fedlex.admin.ch/). The paper’s **three JSON splits** are described below; **this codebase** ships scripts for **bulk SR XML download**, **split (ii)** (`GPT_LLM_input_generator.py`), and **split (iii)** via **`query_gpt_api_parseFINAL.py`** (OpenAI API). See [Evaluation summary](#evaluation-summary) for scale and main empirical findings.
 
