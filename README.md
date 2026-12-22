@@ -4,7 +4,7 @@
 
 ## Overview
 <p align="center">
-  <img src="./swiss-law-branches.svg"
+  <img src="./swiss-law-branches.png"
        alt="Swiss Federal Law Article-Level Dependency Extraction Pipeline"
        width="100%">
 </p>
