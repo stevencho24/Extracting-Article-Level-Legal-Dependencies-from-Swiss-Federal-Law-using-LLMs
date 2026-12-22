@@ -21,7 +21,7 @@ This repository is the **official companion** to the paper: it implements the **
 | **Data splits** | Document JSON, Citation-candidates JSON, Dependency Assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
 | **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
 
-**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference) for generator detail.
+**Suggested reading order:** [Abstract](#abstract) → [Contributions](#contributions) → [Quick start](#quick-start) → [Three data splits](#three-data-splits-paper-aligned) → [Background](#motivation-domain-and-context) → [Appendix A](#appendix-a-llm-input-generator-technical-reference).
 
 ---
 
