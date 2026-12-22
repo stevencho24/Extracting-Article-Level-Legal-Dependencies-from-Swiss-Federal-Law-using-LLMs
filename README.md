@@ -16,8 +16,7 @@ This repository is the **official companion** to the paper: it implements the **
 | | |
 |--|--|
 | **Paper** | *Extracting Article-Level Legal Dependencies from Swiss Federal Law using LLMs* |
-| **Code** | [github.com/stevencho24/Extracting-Article-Level-Legal-Dependencies-from-Swiss-Federal-Law-using-LLMs](https://github.com/stevencho24/Extracting-Article-Level-Legal-Dependencies-from-Swiss-Federal-Law-using-LLMs) |
-| **Venue** | SwissText 2026 ([conference site](https://www.swisstext.org/current/)) |
+| **Venue** | SwissText 2026|
 | **Pipeline (this repo)** | Fedlex SR XML → **split (ii)** citation JSON → **split (iii)** LLM article assignments (`query_gpt_api_parseFINAL.py`) |
 | **Data splits** | Document JSON, citation-candidate JSON, assignment JSON (see [Three data splits](#three-data-splits-paper-aligned)) |
 | **License / use** | Educational and research; respect Fedlex [terms of service](https://www.fedlex.admin.ch) and `robots.txt` (see [License](#license)) |
