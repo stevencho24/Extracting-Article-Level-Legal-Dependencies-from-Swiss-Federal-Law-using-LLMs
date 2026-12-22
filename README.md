@@ -218,32 +218,6 @@ This directory stores **structured citation candidates** produced **deterministi
 
 ---
 
-## Features overview
-
-**Hybrid pipeline (paper):** **deterministic** feature extraction for **split (ii)**, then **LLM** resolution for **split (iii)**. This repository implements **SPARQL bulk download**, **`GPT_LLM_input_generator.py`**, and **`query_gpt_api_parseFINAL.py`**; **split (i)** is described for completeness but is **out of scope** for the scripts here.
-
-### SR XML bulk download (`scrape_fedlex_xml.py`)
-
-Async downloads current SR consolidations as AkomaNtoso XML into **`fedlex_scraped_SR_XMLfiles/`** via `fedlex.data.admin.ch` SPARQL (`aiohttp`, `tqdm`).
-
-### LLM input generator (`GPT_LLM_input_generator.py`) — split (ii)
-
-Builds **structured citation candidates**: **context windows** around SR references, acronyms, and internal “Art. …” mentions so an LLM can resolve **which target articles** are intended when the source cites only an SR number or shorthand.  
-
-**Addresses:** semantic ambiguity (instrument vs article), acronym chains, internal vs external references, implicit citations.  
-
-**Implementation detail:** SR link detection (`href` / `fedlex:rs-uri`), five `item_type` channels, leaf-only text extraction — [Appendix A](#appendix-a-llm-input-generator-technical-reference).
-
-### LLM article assignment client (`query_gpt_api_parseFINAL.py`) — split (iii)
-
-Loads **`parser_prompt.txt`** and project **README** as context, sends each **`GPT_Large_LLM_input_*.json`** to the OpenAI Chat Completions API, and writes **`large_LLM_artikel_output_*.json`** under **`output_artikel_assignments/`**. Configure **`MODEL_NAME`**, **`MAX_FILES`**, and API key (`OPENAI_API_KEY`) in the script.
-
-### Batch statistics (`compute_article_citation_stats.py`)
-
-Pairs XML under **`fedlex_scraped_SR_XMLfiles/`** with assignment JSON in **`output_artikel_assignments/`** for aggregate citation / article counts.
-
----
-
 ## Expected Landesrecht sections
 
 1. **Staat - Volk - Behörden** (State - People - Authorities)  
